@@ -33,6 +33,15 @@ elseif(UNIX)
       SOURCE EiKeyStateTests.cpp
       WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/platform"
     )
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      create_test(
+        NAME UinputKeyboardTests
+        DEPENDS platform
+        LIBS base arch
+        SOURCE UinputKeyboardTests.cpp
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/platform"
+      )
+    endif()
   endif()
 
   if (BUILD_X11_SUPPORT)

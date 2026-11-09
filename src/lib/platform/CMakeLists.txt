@@ -153,6 +153,12 @@ elseif(UNIX)
       EiKeyState.cpp
       EiKeyState.h
     )
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      list(APPEND PLATFORM_SOURCES
+        UinputKeyboard.cpp
+        UinputKeyboard.h
+      )
+    endif()
     # The Portal sources also require EI.
     if(LIBPORTAL_FOUND)
       list(APPEND PLATFORM_SOURCES
@@ -193,6 +199,9 @@ if(UNIX)
       target_compile_definitions(platform PRIVATE HAVE_XKB_KEYMAP_MOD_GET_MASK=1)
     endif()
     target_compile_definitions(platform PUBLIC WINAPI_LIBEI WINAPI_LIBPORTAL)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      target_compile_definitions(platform PUBLIC HAVE_UINPUT_KEYBOARD)
+    endif()
     if (HAVE_IC_RESTORE)
       target_compile_definitions(platform PUBLIC HAVE_LIBPORTAL_INPUTCAPTURE_RESTORE)
     endif()

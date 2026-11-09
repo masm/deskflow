@@ -18,6 +18,7 @@
 #include <climits>
 #include <libei.h>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -35,6 +36,7 @@ class PortalRemoteDesktop;
 class PortalInputCapture;
 class PortalGlobalShortcuts;
 class EiClipboard;
+class UinputKeyboard;
 
 using ClipboardInfo = IComputer::ClipboardInfo;
 
@@ -133,6 +135,7 @@ private:
   void stopEmulating() const;
   void cancelIdleEmulationTimer() const;
   void updatePortalGlobalShortcuts();
+  void releaseUinputKeys() const;
 
   static void handleEiLogEvent(ei *ei, const ei_log_priority priority, const char *message, ei_log_context *)
   {
@@ -149,6 +152,10 @@ private:
   EiKeyState *m_keyState = nullptr;
 
   KeyID m_lastPressed = kKeyNone;
+
+  // client: keys go to this uinput device instead of the EI keyboard when
+  // DESKFLOW_UINPUT_KEYBOARD=1; the EI keyboard still supplies the keymap
+  std::unique_ptr<UinputKeyboard> m_uinputKeyboard;
 
   // mouse buttons currently held, indexed by ButtonID
   std::bitset<NumButtonIDs> m_buttons;

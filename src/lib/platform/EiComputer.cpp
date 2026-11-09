@@ -20,6 +20,9 @@
 #include "platform/EiKeyState.h"
 #include "platform/PortalInputCapture.h"
 #include "platform/PortalRemoteDesktop.h"
+#ifdef HAVE_UINPUT_KEYBOARD
+#include "platform/UinputKeyboard.h"
+#endif
 
 #include <algorithm>
 #include <bit>
@@ -49,6 +52,14 @@ EiComputer::EiComputer(bool isPrimary, IEventQueue *events, bool usePortal)
 {
   initEi();
   m_keyState = new EiKeyState(this, events);
+
+#ifdef HAVE_UINPUT_KEYBOARD
+  if (!isPrimary && UinputKeyboard::isEnabled()) {
+    m_uinputKeyboard = UinputKeyboard::create();
+    if (!m_uinputKeyboard)
+      LOG_ERR("uinput keyboard unavailable, falling back to the ei keyboard");
+  }
+#endif
   // install event handlers
   m_events->addHandler(EventTypes::System, m_events->getSystemTarget(), [this](const auto &e) {
     handleSystemEvent(e);
@@ -94,6 +105,9 @@ EiComputer::~EiComputer()
   m_events->removeHandler(EventTypes::System, m_events->getSystemTarget());
 
   cancelIdleEmulationTimer();
+
+  // releases held keys and destroys the uinput device
+  m_uinputKeyboard.reset();
 
   cleanupEi();
 
@@ -386,6 +400,12 @@ void EiComputer::fakeKey(uint32_t keycode, bool isDown) const
 
   auto xkbKeycode = keycode + 8;
   m_keyState->updateXkbState(xkbKeycode, isDown);
+
+  if (m_uinputKeyboard) {
+    m_uinputKeyboard->key(keycode, isDown);
+    return;
+  }
+
   ensureEmulating();
   ei_device_keyboard_key(m_eiKeyboard, keycode, isDown);
   ei_device_frame(m_eiKeyboard, ei_now(m_ei));
@@ -400,6 +420,13 @@ void EiComputer::enable()
 void EiComputer::disable()
 {
   m_activated = false;
+  releaseUinputKeys();
+}
+
+void EiComputer::releaseUinputKeys() const
+{
+  if (m_uinputKeyboard)
+    m_uinputKeyboard->releaseAll();
 }
 
 void EiComputer::cancelIdleEmulationTimer() const
@@ -473,6 +500,9 @@ bool EiComputer::canLeave()
 void EiComputer::leave()
 {
   if (!m_isPrimary) {
+    // Computer::leave() already faked releases for the keys KeyState knows
+    // about; this catches anything it missed so no modifier stays stuck.
+    releaseUinputKeys();
     stopEmulating();
   }
 
@@ -659,6 +689,8 @@ void EiComputer::removeDevice(struct ei_device *device)
   }
   if (device == m_eiKeyboard) {
     m_eiKeyboard = ei_device_unref(m_eiKeyboard);
+    // fakeKey() drops keys without an ei keyboard, so no releases would follow
+    releaseUinputKeys();
     wasTracked = true;
   }
   if (device == m_eiAbs) {
@@ -943,6 +975,7 @@ void EiComputer::handlePortalSessionClosed()
   // Portal may or may not EI_EVENT_DISCONNECT us before sending the DBus Closed
   // signal. Let's clean up either way.
   LOG_DEBUG("eis handling portal session closed");
+  releaseUinputKeys();
   cleanupEi();
   initEi();
 }
