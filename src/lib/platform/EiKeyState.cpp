@@ -216,6 +216,8 @@ void EiKeyState::getKeyMap(deskflow::KeyMap &keyMap)
   auto minKeycode = xkb_keymap_min_keycode(m_xkbKeymap);
   auto maxKeycode = xkb_keymap_max_keycode(m_xkbKeymap);
 
+  bool f18Found = false;
+
   // X keycodes are evdev keycodes + 8 (libei gives us evdev keycodes)
   for (auto keycode = minKeycode; keycode <= maxKeycode; keycode++) {
 
@@ -255,6 +257,8 @@ void EiKeyState::getKeyMap(deskflow::KeyMap &keyMap)
         item.m_id = XDGKeyUtil::mapKeySymToKeyID(sym);
         item.m_button = static_cast<KeyButton>(keycode) - 8; // X keycode offset
         item.m_group = group;
+        if (item.m_id == kKeyF18)
+          f18Found = true;
 
         // xkb_keymap_key_get_mods_for_level() returns ALL modifier combinations
         // that lead to this level. For example, with CTRL+ALT type, Level1 (F1) can
@@ -297,8 +301,30 @@ void EiKeyState::getKeyMap(deskflow::KeyMap &keyMap)
     }
   }
 
+  if (!f18Found)
+    addF18(keyMap);
+
   // allow composition across groups
   keyMap.allowGroupSwitchDuringCompose();
+}
+
+void EiKeyState::addF18(KeyMap &keyMap) const
+{
+  // macOS window managers that turn Caps Lock into F18 send it here, but
+  // evdev layouts give its keycode XF86Launch9, so the server's F18 finds no
+  // key and is dropped. Send it as KEY_F18, which nothing in GNOME binds.
+  // Other F13–F24 stay unmapped: several are mic-mute, touchpad or
+  // Settings keys in GNOME.
+  constexpr std::uint32_t evdevF18 = 188; // KEY_F18
+  const auto groups = xkb_keymap_num_layouts(m_xkbKeymap);
+  for (std::uint32_t group = 0; group < groups; ++group) {
+    KeyMap::KeyItem item{};
+    item.m_id = kKeyF18;
+    item.m_button = static_cast<KeyButton>(evdevF18);
+    item.m_group = static_cast<int32_t>(group);
+    keyMap.addKeyEntry(item);
+  }
+  LOG_DEBUG("layout has no key for F18, using evdev key %u", evdevF18);
 }
 
 void EiKeyState::fakeKey(const Keystroke &keystroke)

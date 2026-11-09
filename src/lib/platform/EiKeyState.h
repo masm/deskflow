@@ -46,6 +46,7 @@ protected:
 private:
   std::uint32_t convertModMask(xkb_mod_mask_t xkbModMaskIn, bool mapMod2ToNumLock = false) const;
   void assignGeneratedModifiers(std::uint32_t keycode, KeyMap::KeyItem &item);
+  void addF18(KeyMap &keyMap) const;
 
   EiComputer *m_computer = nullptr;
 
