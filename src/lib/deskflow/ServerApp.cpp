@@ -511,6 +511,10 @@ public:
 
 void ServerApp::requestInputHandoff(std::string computer, std::function<void(bool)> complete)
 {
+  if (!m_inputHandoffReady) {
+    complete(false);
+    return;
+  }
   getEvents()->addEvent(Event(EventTypes::ServerAppInputHandoff, getEvents()->getSystemTarget(),
                              new InputHandoff(std::move(computer), std::move(complete))));
 }
@@ -572,14 +576,22 @@ int ServerApp::mainLoop()
 
   getEvents()->addHandler(EventTypes::ServerAppInputHandoff, getEvents()->getSystemTarget(), [this](const auto &event) {
     const auto *request = static_cast<const InputHandoff *>(event.getDataObject());
+    if (request == nullptr) {
+      m_inputHandoffReady = true;
+      return;
+    }
     request->complete(std::chrono::steady_clock::now() < request->expires && m_server &&
                       m_server->activateInputComputer(request->computer));
   });
+
+  // Mark the socket ready from inside the loop, after the queue can safely accept events from Qt.
+  getEvents()->addEvent(Event(EventTypes::ServerAppInputHandoff, getEvents()->getSystemTarget()));
 
   // run event loop.  if startServer() failed we're supposed to retry
   // later.  the timer installed by startServer() will take care of
   // that.
   int exitCode = getEvents()->loop();
+  m_inputHandoffReady = false;
 
   // close down
   LOG_DEBUG("stopping server");

@@ -14,6 +14,7 @@
 #include "net/NetworkAddress.h"
 #include "server/Config.h"
 
+#include <atomic>
 #include <functional>
 #include <memory>
 
@@ -109,6 +110,7 @@ private:
   NetworkAddress getAddress(const NetworkAddress &address) const;
 
   bool m_suspended = false;
+  std::atomic_bool m_inputHandoffReady = false;
   Server *m_server = nullptr;
   ServerState m_serverState = ServerState::Uninitialized;
   deskflow::Computer *m_serverComputer = nullptr;
