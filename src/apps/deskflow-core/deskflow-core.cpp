@@ -21,6 +21,10 @@
 #include "arch/win32/ArchMiscWindows.h"
 #endif
 
+#if defined(Q_OS_MACOS)
+#include "GnomacInputServer.h"
+#endif
+
 #include <QApplication>
 #include <QFileInfo>
 #include <QSharedMemory>
@@ -127,6 +131,19 @@ int main(int argc, char **argv)
   );
   ipcServer->listen();
 
+#if defined(Q_OS_MACOS)
+  std::unique_ptr<GnomacInputServer> gnomac;
+  const auto handoffSocket = qEnvironmentVariable("DESKFLOW_GNOMAC_SOCKET");
+  if (parser.serverMode() && !handoffSocket.isEmpty()) {
+    auto *serverApp = static_cast<ServerApp *>(coreApp);
+    gnomac = std::make_unique<GnomacInputServer>(handoffSocket, [serverApp](auto name, auto complete) {
+      serverApp->requestInputHandoff(std::move(name), std::move(complete));
+    });
+    if (!gnomac->isListening())
+      LOG_WARN("Gnomac input socket could not listen; continuing without it");
+  }
+#endif
+
   QThread coreThread;
   QObject::connect(&coreThread, &QThread::finished, &app, &QApplication::quit);
   coreApp->run(coreThread);
@@ -137,6 +154,9 @@ int main(int argc, char **argv)
   if (exitCode == s_exitSuccess) {
     exitCode = coreApp->getExitCode();
   }
+#if defined(Q_OS_MACOS)
+  gnomac.reset();
+#endif
   delete coreApp;
 
   LOG_DEBUG("core exited, code: %d", exitCode);

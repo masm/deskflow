@@ -42,6 +42,7 @@ class Server
   using ServerConfig = deskflow::server::Config;
 
 public:
+
   //! Lock cursor to computer data
   class LockCursorToComputerInfo : public EventData
   {
@@ -160,6 +161,9 @@ public:
   destroyed when the client disconnects or is disconnected.
   */
   void adoptClient(BaseClientProxy *client);
+
+  //! Select a connected computer and confirm it now receives shared input.
+  bool activateInputComputer(const std::string &name);
 
   //! Disconnect clients
   /*!

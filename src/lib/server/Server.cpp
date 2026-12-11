@@ -1310,6 +1310,19 @@ void Server::handleClientCloseTimeout(BaseClientProxy *client)
   delete client;
 }
 
+bool Server::activateInputComputer(const std::string &name)
+{
+  const auto client = m_clients.find(name);
+  if (m_activeSaver != nullptr || m_keyboardBroadcasting || client == m_clients.end())
+    return false;
+  if (m_active != client->second) {
+    if (isLockedToComputer())
+      return false;
+    jumpToComputer(client->second);
+  }
+  return m_active == client->second;
+}
+
 void Server::handleSwitchToComputerEvent(const Event &event)
 {
   const auto *info = static_cast<SwitchToComputerInfo *>(event.getData());

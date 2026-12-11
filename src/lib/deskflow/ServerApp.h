@@ -14,6 +14,7 @@
 #include "net/NetworkAddress.h"
 #include "server/Config.h"
 
+#include <functional>
 #include <memory>
 
 enum class ServerState
@@ -69,6 +70,7 @@ public:
   void reloadConfig();
   void forceReconnect();
   void resetServer();
+  void requestInputHandoff(std::string computer, std::function<void(bool)> complete);
   void handleClientConnected(const Event &e, ClientListener *listener);
   void closeServer(Server *server);
   void stopRetryTimer();

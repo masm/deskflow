@@ -31,6 +31,8 @@
 // must be before computer header includes
 #include <QFileInfo>
 
+#include <chrono>
+
 #if defined(Q_OS_WIN)
 #include "platform/MSWindowsComputer.h"
 #endif
@@ -492,6 +494,27 @@ NetworkAddress ServerApp::getAddress(const NetworkAddress &address) const
   return address;
 }
 
+namespace {
+class InputHandoff final : public EventData
+{
+public:
+  InputHandoff(std::string computer, std::function<void(bool)> complete)
+      : computer(std::move(computer)), complete(std::move(complete))
+  {
+  }
+
+  std::string computer;
+  std::function<void(bool)> complete;
+  std::chrono::steady_clock::time_point expires = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+};
+} // namespace
+
+void ServerApp::requestInputHandoff(std::string computer, std::function<void(bool)> complete)
+{
+  getEvents()->addEvent(Event(EventTypes::ServerAppInputHandoff, getEvents()->getSystemTarget(),
+                             new InputHandoff(std::move(computer), std::move(complete))));
+}
+
 int ServerApp::mainLoop()
 {
   // create socket multiplexer.  this must happen after daemonization
@@ -547,6 +570,12 @@ int ServerApp::mainLoop()
     resetServer();
   });
 
+  getEvents()->addHandler(EventTypes::ServerAppInputHandoff, getEvents()->getSystemTarget(), [this](const auto &event) {
+    const auto *request = static_cast<const InputHandoff *>(event.getDataObject());
+    request->complete(std::chrono::steady_clock::now() < request->expires && m_server &&
+                      m_server->activateInputComputer(request->computer));
+  });
+
   // run event loop.  if startServer() failed we're supposed to retry
   // later.  the timer installed by startServer() will take care of
   // that.
@@ -554,6 +583,7 @@ int ServerApp::mainLoop()
 
   // close down
   LOG_DEBUG("stopping server");
+  getEvents()->removeHandler(EventTypes::ServerAppInputHandoff, getEvents()->getSystemTarget());
   getEvents()->removeHandler(EventTypes::ServerAppForceReconnect, getEvents()->getSystemTarget());
   getEvents()->removeHandler(EventTypes::ServerAppReloadConfig, getEvents()->getSystemTarget());
   cleanupServer();
