@@ -33,6 +33,15 @@ elseif(UNIX)
       SOURCE EiKeyStateTests.cpp
       WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/platform"
     )
+    if(LIBPORTAL_FOUND)
+      create_test(
+        NAME PointerWarpListenerTests
+        DEPENDS platform
+        LIBS base arch
+        SOURCE PointerWarpListenerTests.cpp
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/platform"
+      )
+    endif()
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
       create_test(
         NAME UinputKeyboardTests

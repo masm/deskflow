@@ -238,5 +238,8 @@ enum class EventTypes : uint32_t
 
   /// Stop libei
   EISessionClosed,
+
+  /// Something else on this computer moved the pointer. The data is an IPrimaryComputer::MotionInfo.
+  EIPointerWarped,
 };
 } // namespace deskflow

@@ -32,6 +32,7 @@ class EventQueueTimer;
 namespace deskflow {
 
 class EiKeyState;
+class PointerWarpListener;
 class PortalRemoteDesktop;
 class PortalInputCapture;
 class PortalGlobalShortcuts;
@@ -131,6 +132,7 @@ private:
 
   void handleConnectedToEisEvent(const Event &event);
   void handlePortalSessionClosed();
+  void handlePointerWarped(const Event &event);
   void ensureEmulating() const;
   void stopEmulating() const;
   void cancelIdleEmulationTimer() const;
@@ -203,6 +205,7 @@ private:
   mutable std::mutex m_mutex;
 
   PortalRemoteDesktop *m_portalRemoteDesktop = nullptr;
+  PointerWarpListener *m_pointerWarpListener = nullptr;
   PortalInputCapture *m_portalInputCapture = nullptr;
   PortalGlobalShortcuts *m_portalGlobalShortcuts = nullptr;
 

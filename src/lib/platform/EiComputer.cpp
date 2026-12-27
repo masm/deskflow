@@ -18,6 +18,7 @@
 #include "platform/EiClipboard.h"
 #include "platform/EiEventQueueBuffer.h"
 #include "platform/EiKeyState.h"
+#include "platform/PointerWarpListener.h"
 #include "platform/PortalInputCapture.h"
 #include "platform/PortalRemoteDesktop.h"
 #ifdef HAVE_UINPUT_KEYBOARD
@@ -80,6 +81,12 @@ EiComputer::EiComputer(bool isPrimary, IEventQueue *events, bool usePortal)
         handlePortalSessionClosed();
       });
       m_portalRemoteDesktop = new PortalRemoteDesktop(this, m_events);
+      m_events->addHandler(EventTypes::EIPointerWarped, getEventTarget(), [this](const auto &e) {
+        handlePointerWarped(e);
+      });
+      m_pointerWarpListener = new PointerWarpListener([this](int32_t x, int32_t y) {
+        m_events->addEvent(Event(EventTypes::EIPointerWarped, getEventTarget(), MotionInfo::alloc(x, y)));
+      });
       // Create clipboard for remote desktop (secondary computer)
       m_clipboard = new EiClipboard(kClipboardClipboard);
     }
@@ -119,6 +126,8 @@ EiComputer::~EiComputer()
 #endif
   delete m_portalInputCapture;
   delete m_portalRemoteDesktop;
+  // after the portal, whose thread runs the listener's callback
+  delete m_pointerWarpListener;
 }
 
 void EiComputer::eiLogEvent(ei_log_priority priority, const char *message) const
@@ -978,6 +987,20 @@ void EiComputer::handlePortalSessionClosed()
   releaseUinputKeys();
   cleanupEi();
   initEi();
+}
+
+void EiComputer::handlePointerWarped(const Event &event)
+{
+  // The server says where the pointer goes when it enters.
+  if (!m_isOnComputer)
+    return;
+
+  const auto *info = static_cast<const MotionInfo *>(event.getData());
+  LOG_DEBUG("pointer warped to %d,%d", info->m_x, info->m_y);
+  m_cursorX = info->m_x;
+  m_cursorY = info->m_y;
+  // The server takes the pointer's position from the computer's shape.
+  sendEvent(EventTypes::ComputerShapeChanged, nullptr);
 }
 
 void EiComputer::handleSystemEvent(const Event &)
